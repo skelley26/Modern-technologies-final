@@ -482,3 +482,9 @@ input:focus-visible {
     margin-left: 19px;
   }
 }
+
+.box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

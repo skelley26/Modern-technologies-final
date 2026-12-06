@@ -48,6 +48,24 @@
   background: #f7f8f2;
   font-size: 12px;
   font-weight: 650;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.ingredient-chip:not(.selected) {
+  border-color: #e4e9df;
+  background: #fff;
+  opacity: 0.65;
+}
+
+.ingredient-chip:hover {
+  border-color: var(--green);
+}
+
+.ingredient-chip:focus-visible {
+  outline: 3px solid rgba(47, 120, 77, 0.27);
+  outline-offset: 2px;
 }
 
 .ingredient-chip.red {

@@ -15,6 +15,7 @@
   const emptyState = document.getElementById("recipe-empty");
   const emptyText = document.getElementById("recipe-empty-text");
   let ingredients = [];
+  let selectedIngredients = new Set();
   let searchNumber = 0;
 
   function showMessage(text, type) {
@@ -81,9 +82,9 @@
 
   function renderIngredients() {
     ingredientList.replaceChildren();
-    ingredientCount.textContent = String(ingredients.length);
-    ingredientCount.setAttribute("aria-label", ingredients.length + (ingredients.length === 1 ? " ingredient" : " ingredients"));
-    searchButton.disabled = ingredients.length === 0;
+    ingredientCount.textContent = String(selectedIngredients.size);
+    ingredientCount.setAttribute("aria-label", selectedIngredients.size + " of " + ingredients.length + " ingredients selected");
+    searchButton.disabled = selectedIngredients.size === 0;
 
     if (ingredients.length === 0) {
       ingredientSummary.textContent = "No current fridge ingredients to search.";
@@ -91,12 +92,16 @@
       return;
     }
 
-    ingredientSummary.textContent = "Searching with your " + Math.min(maxIngredients, ingredients.length) + " soonest-expiring ingredients.";
-    ingredientNote.textContent = "Recipes are matched one ingredient at a time, then ranked by how many of these you already have.";
+    ingredientSummary.textContent = selectedIngredients.size + " of " + ingredients.length + " ingredients selected.";
+    ingredientNote.textContent = "Click an ingredient to include or exclude it. Recipes are ranked by how many selected ingredients they use.";
     ingredients.forEach(function (item) {
       const days = getDaysUntil(item.expiry);
-      const chip = document.createElement("span");
-      chip.className = "ingredient-chip" + (days <= 3 ? " red" : days <= 7 ? " yellow" : "");
+      const key = normalizeIngredient(item.name);
+      const isSelected = selectedIngredients.has(key);
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "ingredient-chip" + (days <= 3 ? " red" : days <= 7 ? " yellow" : "") + (isSelected ? " selected" : "");
+      chip.setAttribute("aria-pressed", String(isSelected));
 
       const name = document.createElement("span");
       name.textContent = item.name;
@@ -105,6 +110,25 @@
       expiry.textContent = formatExpiry(days);
 
       chip.append(name, expiry);
+      chip.addEventListener("click", function () {
+        if (selectedIngredients.has(key)) {
+          selectedIngredients.delete(key);
+        } else {
+          selectedIngredients.add(key);
+        }
+
+        searchNumber += 1;
+        searchButtonLabel.textContent = "Find recipes";
+        results.replaceChildren();
+        resultsCount.textContent = "";
+        emptyState.hidden = false;
+        emptyState.querySelector("strong").textContent = "No recipes yet";
+        emptyText.textContent = selectedIngredients.size === 0
+          ? "Select at least one ingredient to search for recipes."
+          : "Click Find recipes to search with your selected ingredients.";
+        showMessage("");
+        renderIngredients();
+      });
       ingredientList.append(chip);
     });
   }
@@ -222,8 +246,11 @@
   }
 
   async function searchRecipes() {
-    if (ingredients.length === 0) {
-      showMessage("Add non-expired ingredients to your fridge before searching.", "warning");
+    const searchIngredients = ingredients.filter(function (item) {
+      return selectedIngredients.has(normalizeIngredient(item.name));
+    });
+    if (searchIngredients.length === 0) {
+      showMessage("Select at least one non-expired ingredient before searching.", "warning");
       return;
     }
 
@@ -233,17 +260,17 @@
     results.replaceChildren();
     resultsCount.textContent = "";
     emptyState.hidden = true;
-    showMessage("Searching TheMealDB for recipes using your soonest-expiring ingredients.");
+    showMessage("Searching TheMealDB for recipes using your selected ingredients.");
 
     try {
-      const ingredientResults = await Promise.allSettled(ingredients.map(fetchMealsByIngredient));
+      const ingredientResults = await Promise.allSettled(searchIngredients.map(fetchMealsByIngredient));
       if (currentSearch !== searchNumber) return;
 
       const recipeMatches = new Map();
       const failedIngredients = [];
       ingredientResults.forEach(function (result, index) {
         if (result.status === "rejected") {
-          failedIngredients.push(ingredients[index].name);
+          failedIngredients.push(searchIngredients[index].name);
           return;
         }
         result.value.forEach(function (meal) {
@@ -253,7 +280,7 @@
             match = { preview: meal, matchedIngredients: [] };
             recipeMatches.set(meal.idMeal, match);
           }
-          match.matchedIngredients.push(ingredients[index].name);
+          match.matchedIngredients.push(searchIngredients[index].name);
         });
       });
 
@@ -269,10 +296,10 @@
         resultsCount.textContent = "0 recipes";
         emptyState.hidden = false;
         emptyState.querySelector("strong").textContent = "No recipes found";
-        emptyText.textContent = failedIngredients.length === ingredients.length
+        emptyText.textContent = failedIngredients.length === searchIngredients.length
           ? "The recipe service couldn’t be reached. Check your connection and try again."
           : "Try common ingredient names such as chicken, tomato, or rice.";
-        if (failedIngredients.length === ingredients.length) {
+        if (failedIngredients.length === searchIngredients.length) {
           showMessage("TheMealDB could not be reached for any of the selected ingredients.", "error");
         } else if (failedIngredients.length > 0) {
           showMessage("Couldn’t search: " + failedIngredients.join(", ") + ".", "warning");
@@ -322,7 +349,7 @@
       showMessage("TheMealDB request failed: " + error.message, "error");
     } finally {
       if (currentSearch === searchNumber) {
-        searchButton.disabled = ingredients.length === 0;
+        searchButton.disabled = selectedIngredients.size === 0;
         searchButtonLabel.textContent = "Find recipes";
       }
     }
@@ -330,5 +357,8 @@
 
   searchButton.addEventListener("click", searchRecipes);
   ingredients = getSoonestIngredients(readFridgeItems());
+  selectedIngredients = new Set(ingredients.map(function (item) {
+    return normalizeIngredient(item.name);
+  }));
   renderIngredients();
 })();
