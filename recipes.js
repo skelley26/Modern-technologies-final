@@ -1,138 +1,141 @@
-(function () {
-  const storageKey = "fridgekeeper-items-v1";
-  const apiBase = "https://www.themealdb.com/api/json/v1/1";
-  const maxIngredients = 5;
-  const maxRecipes = 9;
-  const ingredientList = document.getElementById("ingredient-list");
-  const ingredientCount = document.getElementById("ingredient-count");
-  const ingredientSummary = document.getElementById("ingredient-summary");
-  const ingredientNote = document.getElementById("ingredient-note");
-  const searchButton = document.getElementById("search-button");
-  const searchButtonLabel = document.getElementById("search-button-label");
-  const message = document.getElementById("recipe-message");
-  const results = document.getElementById("recipe-results");
-  const resultsCount = document.getElementById("results-count");
-  const emptyState = document.getElementById("recipe-empty");
-  const emptyText = document.getElementById("recipe-empty-text");
-  let ingredients = [];
-  let selectedIngredients = new Set();
-  let searchNumber = 0;
+(function () { 
+  const storageKey = "fridgekeeper-items-v1"; //storage key to save items within a browser. Tested: use on phone, close tabs and app, reopen and list is still there.
+  const apiBase = "https://www.themealdb.com/api/json/v1/1"; //api link
+  const maxIngredients = 5; // 5 ingredients at a time
+  const maxRecipes = 9; // 9 recipes at a time
+  const ingredientList = document.getElementById("ingredient-list"); // store the elements with id of ingredient-list 
+  const ingredientCount = document.getElementById("ingredient-count"); // store the elements with id of ingredient-count
+  const ingredientSummary = document.getElementById("ingredient-summary"); // store the elements with id of ingredient-summary
+  const ingredientNote = document.getElementById("ingredient-note"); // store the elements with id of ingredient-note
+  const searchButton = document.getElementById("search-button"); // store the elements with id of search-button
+  const searchButtonLabel = document.getElementById("search-button-label"); // store the elements with id of search-button-label
+  const message = document.getElementById("recipe-message"); // store the elements with id of recipe-message
+  const results = document.getElementById("recipe-results"); // store the elements with id of recipe-results
+  const resultsCount = document.getElementById("results-count"); // store the elements with id of results-count
+  const emptyState = document.getElementById("recipe-empty"); // store the elements with id of recipe-empty 
+  const emptyText = document.getElementById("recipe-empty-text");// store the elements with id of recipe-empty-text
+  let ingredients = []; //empty list for the ingredients to be stored
+  let selectedIngredients = new Set(); //make a set for selected ingredients
+  let searchNumber = 0; 
 
   function showMessage(text, type) {
-    message.textContent = text;
-    message.className = "recipe-message" + (type ? " " + type : "");
-    message.hidden = !text;
+    message.textContent = text; //put message on page
+    message.className = "recipe-message" + (type ? " " + type : ""); //recipe-message class, if there is a value, add a space
+    message.hidden = !text; // hides message
   }
 
-  function getDaysUntil(expiry) {
-    const parts = expiry.split("-").map(Number);
-    const expiryDay = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-    const today = new Date();
-    const todayDay = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-    return Math.round((expiryDay - todayDay) / 86400000);
+  //same as script.js function
+  function getDaysUntil(expiry) { // show on the top section how long the item has left
+    const parts = expiry.split("-").map(Number); // expiry date split by -
+    const expiryDay = Date.UTC(parts[0], parts[1] - 1, parts[2]); // store the date of expiry
+    const today = new Date(); // store todays date
+    const todayDay = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()); // the date of today
+    return Math.round((expiryDay - todayDay) / 86400000); // switch the total miliseconds to days
   }
 
+
+  //a note: if you add the item canned olives instead of just olives, it will not show up on the recipe list
   function readFridgeItems() {
     try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved === null) return [];
+      const saved = localStorage.getItem(storageKey); // get the items saved within the storage key
+      if (saved === null) return []; // if theres nothing in the list, show that there's nothing.
 
-      const parsed = JSON.parse(saved);
-      if (!Array.isArray(parsed) || parsed.some(function (item) {
-        return !item || typeof item.name !== "string" ||
-          typeof item.expiry !== "string" ||
-          !/^\d{4}-\d{2}-\d{2}$/.test(item.expiry);
+      const parsed = JSON.parse(saved); // parse items into a readable JSON
+      if (!Array.isArray(parsed) || parsed.some(function (item) { // if the data is an array and there are not invalid items
+        return !item || typeof item.name !== "string" || //make sure name is a string
+          typeof item.expiry !== "string" || // make sure expiration is also a string
+          !/^\d{4}-\d{2}-\d{2}$/.test(item.expiry); // make sure the expiration is in the form year, month, day.
       })) {
-        throw new Error("Saved fridge items have an unexpected format.");
+        throw new Error("Saved fridge items have an unexpected format."); // in case of an error, it will throw this message
       }
       return parsed;
-    } catch (error) {
+    } catch (error) { //more error catching
       showMessage("Your fridge list couldn’t be read. Return to the fridge page to check your saved items.", "error");
       return [];
     }
   }
 
   function normalizeIngredient(name) {
-    return name.trim().toLowerCase().replace(/\s+/g, "_");
-  }
+    return name.trim().toLowerCase().replace(/\s+/g, "_"); //
+  } //make the item name readable for the api to work
 
-  function getSoonestIngredients(items) {
-    const seen = new Set();
-    return items
-      .filter(function (item) {
+  function getSoonestIngredients(items) { 
+    const seen = new Set(); // make new set
+    return items // list the items
+      .filter(function (item) { //filter by expiry
         return getDaysUntil(item.expiry) >= 0;
       })
-      .sort(function (a, b) {
+      .sort(function (a, b) { // compare each item to organize by expiry
         return a.expiry.localeCompare(b.expiry) || a.name.localeCompare(b.name);
       })
-      .filter(function (item) {
+      .filter(function (item) { 
         const key = normalizeIngredient(item.name);
-        if (!key || seen.has(key)) return false;
-        seen.add(key);
+        if (!key || seen.has(key)) return false; // if the input isn't valid after cleaning, return false
+        seen.add(key); // add key to the set
         return true;
       })
-      .slice(0, maxIngredients);
+      .slice(0, maxIngredients); // 
   }
-
+// 1 and 0 days left have special cases because one is singular and the other can just say expires today
   function formatExpiry(days) {
     if (days === 0) return "Expires today";
     if (days === 1) return "1 day left";
     return days + " days left";
   }
-
+// put ingredients at the top of the page
   function renderIngredients() {
-    ingredientList.replaceChildren();
-    ingredientCount.textContent = String(selectedIngredients.size);
-    ingredientCount.setAttribute("aria-label", selectedIngredients.size + " of " + ingredients.length + " ingredients selected");
-    searchButton.disabled = selectedIngredients.size === 0;
+    ingredientList.replaceChildren(); //wipe what we got so we can rebuild
+    ingredientCount.textContent = String(selectedIngredients.size); // what items are selected are turned into a string
+    ingredientCount.setAttribute("aria-label", selectedIngredients.size + " of " + ingredients.length + " ingredients selected"); // for screenreaders (accessibility)
+    searchButton.disabled = selectedIngredients.size === 0; // can't search when nothing is selected
 
     if (ingredients.length === 0) {
       ingredientSummary.textContent = "No current fridge ingredients to search.";
       ingredientNote.textContent = "Add food to your fridge first. Expired items are left out of recipe searches.";
       return;
-    }
+    } // if there is nothing in the list
 
-    ingredientSummary.textContent = selectedIngredients.size + " of " + ingredients.length + " ingredients selected.";
-    ingredientNote.textContent = "Click an ingredient to include or exclude it. Recipes are ranked by how many selected ingredients they use.";
-    ingredients.forEach(function (item) {
+    ingredientSummary.textContent = selectedIngredients.size + " of " + ingredients.length + " ingredients selected."; //tells you how many ingredients are selected
+    ingredientNote.textContent = "Click an ingredient to include or exclude it. Recipes are ranked by how many selected ingredients they use."; // tells user how it works
+    ingredients.forEach(function (item) { // set up the variables for expiration days, cleaned up strings, which things are selected
       const days = getDaysUntil(item.expiry);
       const key = normalizeIngredient(item.name);
       const isSelected = selectedIngredients.has(key);
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = "ingredient-chip" + (days <= 3 ? " red" : days <= 7 ? " yellow" : "") + (isSelected ? " selected" : "");
-      chip.setAttribute("aria-pressed", String(isSelected));
+      const chip = document.createElement("button"); //create a button
+      chip.type = "button"; // listen for a click
+      chip.className = "ingredient-chip" + (days <= 3 ? " red" : days <= 7 ? " yellow" : "") + (isSelected ? " selected" : ""); //what color the selected items should be
+      chip.setAttribute("aria-pressed", String(isSelected)); // add accessibility for screen readers again
 
-      const name = document.createElement("span");
-      name.textContent = item.name;
-      const expiry = document.createElement("span");
-      expiry.className = "ingredient-expiry";
-      expiry.textContent = formatExpiry(days);
+      const name = document.createElement("span"); // create a new span element store it in name
+      name.textContent = item.name; // make the item show up in text
+      const expiry = document.createElement("span"); //create span for expiry
+      expiry.className = "ingredient-expiry"; // give it a class so we can connect css and js
+      expiry.textContent = formatExpiry(days); //show expiry
 
-      chip.append(name, expiry);
-      chip.addEventListener("click", function () {
+      chip.append(name, expiry); // back to the button
+      chip.addEventListener("click", function () { //listen for click
         if (selectedIngredients.has(key)) {
-          selectedIngredients.delete(key);
+          selectedIngredients.delete(key); //clean it up if it needs it
         } else {
-          selectedIngredients.add(key);
+          selectedIngredients.add(key); // otherwise show it 
         }
 
-        searchNumber += 1;
-        searchButtonLabel.textContent = "Find recipes";
-        results.replaceChildren();
-        resultsCount.textContent = "";
-        emptyState.hidden = false;
-        emptyState.querySelector("strong").textContent = "No recipes yet";
-        emptyText.textContent = selectedIngredients.size === 0
-          ? "Select at least one ingredient to search for recipes."
-          : "Click Find recipes to search with your selected ingredients.";
-        showMessage("");
+        searchNumber += 1; // clear out old search
+        searchButtonLabel.textContent = "Find recipes"; //shows up on button
+        results.replaceChildren(); // clear the results
+        resultsCount.textContent = ""; // clear recipe count
+        emptyState.hidden = false; //show its empty
+        emptyState.querySelector("strong").textContent = "No recipes yet"; // message for when its empty
+        emptyText.textContent = selectedIngredients.size === 0 // scenarios where its empty
+          ? "Select at least one ingredient to search for recipes." //none selected
+          : "Click Find recipes to search with your selected ingredients."; // haven't clicked button yet
+        showMessage(""); //clear message
         renderIngredients();
       });
       ingredientList.append(chip);
     });
   }
-
+//getting 
   async function fetchJson(url) {
     const response = await fetch(url);
     if (!response.ok) {
