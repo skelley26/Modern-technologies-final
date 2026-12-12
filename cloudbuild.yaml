@@ -1,22 +1,22 @@
-substitutions:
-  _REGION: us-central1
+substitutions: #has the region of deployment, repository, service name and docker image name
+  _REGION: us-central1 
   _AR_REPOSITORY: fridgekeeper
   _SERVICE: fridgekeeper
   _IMAGE: fridgekeeper
 
-steps:
+steps: #build the image using the dockerfile.
   - name: gcr.io/cloud-builders/docker
     args:
       - build
       - --tag
       - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPOSITORY}/${_IMAGE}:$BUILD_ID
       - .
-
+  #push the built image to google artifact registry
   - name: gcr.io/cloud-builders/docker
     args:
       - push
       - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPOSITORY}/${_IMAGE}:$BUILD_ID
-
+  #deploy image
   - name: gcr.io/google.com/cloudsdktool/cloud-sdk
     entrypoint: gcloud
     args:

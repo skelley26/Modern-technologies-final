@@ -135,7 +135,7 @@
       ingredientList.append(chip);
     });
   }
-//getting 
+//getting the url and checking the response for the api
   async function fetchJson(url) {
     const response = await fetch(url);
     if (!response.ok) {
@@ -143,21 +143,21 @@
     }
     return response.json();
   }
-
+//connect ingredients 
   async function fetchMealsByIngredient(ingredient) {
-    const query = encodeURIComponent(normalizeIngredient(ingredient.name));
-    const data = await fetchJson(apiBase + "/filter.php?i=" + query);
-    return Array.isArray(data.meals) ? data.meals : [];
+    const query = encodeURIComponent(normalizeIngredient(ingredient.name)); //turns cleaned up strings of items into a format that can be put into the url of the api for searching
+    const data = await fetchJson(apiBase + "/filter.php?i=" + query); // change the url so that you can search by item
+    return Array.isArray(data.meals) ? data.meals : []; //empty list
   }
-
-  async function fetchMealDetails(mealId) {
+// for details of each recipe/meal
+  async function fetchMealDetails(mealId) { 
     const data = await fetchJson(apiBase + "/lookup.php?i=" + encodeURIComponent(mealId));
     if (!Array.isArray(data.meals) || !data.meals[0]) {
       throw new Error("Recipe details were not available.");
     }
     return data.meals[0];
   }
-
+// format for listed ingredients for each meal
   function formatIngredients(meal) {
     const formatted = [];
     for (let index = 1; index <= 20; index += 1) {
@@ -169,7 +169,7 @@
     }
     return formatted;
   }
-
+// add everything we did above to the page
   function appendText(parent, tagName, className, text) {
     const element = document.createElement(tagName);
     if (className) element.className = className;
@@ -177,7 +177,7 @@
     parent.append(element);
     return element;
   }
-
+// make sure that the link is safe to add to elements
   function safeLink(value) {
     if (!value) return null;
     try {
@@ -187,39 +187,40 @@
       return null;
     }
   }
-
+// how the cards will look on the webpage
   function createRecipeCard(meal, matchedIngredients) {
-    const column = document.createElement("div");
-    column.className = "col";
-    const card = document.createElement("article");
-    card.className = "card h-100 recipe-card";
+    const column = document.createElement("div"); // new div for the column
+    column.className = "col"; // give class name to connect to css
+    const card = document.createElement("article"); //create article element for the card
+    card.className = "card h-100 recipe-card"; // add the rest to the class 
 
-    const imageUrl = safeLink(meal.strMealThumb);
+    const imageUrl = safeLink(meal.strMealThumb); //to add the picture from the website 
     if (imageUrl) {
-      const image = document.createElement("img");
-      image.className = "card-img-top";
-      image.src = imageUrl;
-      image.alt = meal.strMeal ? "Photo of " + meal.strMeal : "Recipe photo";
-      image.loading = "lazy";
-      card.append(image);
+      const image = document.createElement("img"); // make it an img element
+      image.className = "card-img-top"; // give class for css
+      image.src = imageUrl; 
+      image.alt = meal.strMeal ? "Photo of " + meal.strMeal : "Recipe photo"; // for accessibility
+      image.loading = "lazy"; // don't make the load so aggressive
+      card.append(image); //add it to the page
     }
 
-    const body = document.createElement("div");
-    body.className = "card-body d-flex flex-column";
-    const tags = document.createElement("div");
-    tags.className = "recipe-tags";
-    if (meal.strCategory) appendText(tags, "span", "recipe-tag", meal.strCategory);
+    const body = document.createElement("div"); // create div for the body
+    body.className = "card-body d-flex flex-column"; // add its class attributes
+    const tags = document.createElement("div"); //div for tags associated with them
+    tags.className = "recipe-tags"; //another attribute for the class 
+    if (meal.strCategory) appendText(tags, "span", "recipe-tag", meal.strCategory); 
     if (meal.strArea) appendText(tags, "span", "recipe-tag", meal.strArea);
-    body.append(tags);
+    body.append(tags); //add the tags with these three lines
 
-    appendText(body, "h3", "card-title", meal.strMeal || "Untitled recipe");
+// add the body text with matches, lables and title of recipe.
+    appendText(body, "h3", "card-title", meal.strMeal || "Untitled recipe"); 
     const match = document.createElement("p");
     match.className = "recipe-match";
     const matchLabel = document.createElement("strong");
     matchLabel.textContent = matchedIngredients.length + (matchedIngredients.length === 1 ? " fridge match" : " fridge matches");
     match.append(matchLabel, document.createTextNode(": " + matchedIngredients.join(", ")));
     body.append(match);
-
+// add details we established above, with ingredients and summary
     const details = document.createElement("details");
     details.className = "recipe-details";
     appendText(details, "summary", "", "Ingredients and instructions");
@@ -230,63 +231,66 @@
       appendText(ingredientList, "li", "", ingredient);
     });
     details.append(ingredientList);
-
+//add instructions if available
     appendText(details, "h3", "", "Instructions");
     appendText(details, "p", "recipe-instructions", meal.strInstructions || "Instructions are not available.");
     body.append(details);
 
+//establish the source
     const source = safeLink(meal.strSource) || safeLink(meal.strYoutube);
     if (source) {
-      const sourceLink = appendText(body, "a", "recipe-source", "View original recipe");
-      sourceLink.href = source;
+      const sourceLink = appendText(body, "a", "recipe-source", "View original recipe"); //put text from source into these elements on the webpage
+      sourceLink.href = source; //give link
       sourceLink.target = "_blank";
-      sourceLink.rel = "noopener noreferrer";
+      sourceLink.rel = "noopener noreferrer"; //open link in new tab if clicked
     }
 
     card.append(body);
     column.append(card);
     return column;
   }
-
+// configure the search recipes to have the tag showing what ingredients match adding text for when its loading
   async function searchRecipes() {
     const searchIngredients = ingredients.filter(function (item) {
       return selectedIngredients.has(normalizeIngredient(item.name));
     });
-    if (searchIngredients.length === 0) {
+    if (searchIngredients.length === 0) { //ensure user picks an item before search
       showMessage("Select at least one non-expired ingredient before searching.", "warning");
       return;
     }
 
-    const currentSearch = ++searchNumber;
-    searchButton.disabled = true;
-    searchButtonLabel.textContent = "Searching…";
-    results.replaceChildren();
-    resultsCount.textContent = "";
-    emptyState.hidden = true;
-    showMessage("Searching TheMealDB for recipes using your selected ingredients.");
+    const currentSearch = ++searchNumber; //makes it so a new search can start
+    searchButton.disabled = true; // while searching, can't press the button
+    searchButtonLabel.textContent = "Searching…"; //change button text to searching...
+    results.replaceChildren(); //clear list
+    resultsCount.textContent = ""; //clear result count for last search
+    emptyState.hidden = true; //get rid of empty state message
+    showMessage("Searching TheMealDB for recipes using your selected ingredients."); 
 
+    //fetch the meals by the ingredients 
     try {
       const ingredientResults = await Promise.allSettled(searchIngredients.map(fetchMealsByIngredient));
       if (currentSearch !== searchNumber) return;
 
       const recipeMatches = new Map();
-      const failedIngredients = [];
+      const failedIngredients = []; //list for ingredients that failed
       ingredientResults.forEach(function (result, index) {
-        if (result.status === "rejected") {
+        if (result.status === "rejected") { //if the results are rejected 
           failedIngredients.push(searchIngredients[index].name);
           return;
         }
         result.value.forEach(function (meal) {
           if (!meal || !meal.idMeal) return;
-          let match = recipeMatches.get(meal.idMeal);
-          if (!match) {
+          let match = recipeMatches.get(meal.idMeal); //get the matches with meal
+          if (!match) { // if there is no match
             match = { preview: meal, matchedIngredients: [] };
             recipeMatches.set(meal.idMeal, match);
           }
-          match.matchedIngredients.push(searchIngredients[index].name);
+          match.matchedIngredients.push(searchIngredients[index].name); //push matches
         });
       });
 
+      // rank matches based on how many items match with the recipe 
       const rankedMatches = Array.from(recipeMatches.values())
         .sort(function (a, b) {
           return b.matchedIngredients.length - a.matchedIngredients.length ||
@@ -294,15 +298,15 @@
         })
         .slice(0, maxRecipes);
 
-      if (rankedMatches.length === 0) {
+      if (rankedMatches.length === 0) { // if the lengs is exactly 0, clear the list and have the list show 0 recipes
         results.replaceChildren();
         resultsCount.textContent = "0 recipes";
         emptyState.hidden = false;
         emptyState.querySelector("strong").textContent = "No recipes found";
         emptyText.textContent = failedIngredients.length === searchIngredients.length
-          ? "The recipe service couldn’t be reached. Check your connection and try again."
-          : "Try common ingredient names such as chicken, tomato, or rice.";
-        if (failedIngredients.length === searchIngredients.length) {
+          ? "The recipe service couldn’t be reached. Check your connection and try again." //if no connection show:
+          : "Try common ingredient names such as chicken, tomato, or rice."; //if item names are like "canned olives" prompt user to use common names
+        if (failedIngredients.length === searchIngredients.length) { //handle errors
           showMessage("TheMealDB could not be reached for any of the selected ingredients.", "error");
         } else if (failedIngredients.length > 0) {
           showMessage("Couldn’t search: " + failedIngredients.join(", ") + ".", "warning");
@@ -311,7 +315,7 @@
         }
         return;
       }
-
+// fetch everything needed for every ranked result
       const detailedResults = await Promise.allSettled(rankedMatches.map(function (match) {
         return fetchMealDetails(match.preview.idMeal).then(function (meal) {
           return { meal: meal, matchedIngredients: match.matchedIngredients };
@@ -320,10 +324,10 @@
       if (currentSearch !== searchNumber) return;
 
       let renderedCount = 0;
-      detailedResults.forEach(function (result) {
+      detailedResults.forEach(function (result) { // show results unless they've already been shown and append the recipe card
         if (result.status !== "fulfilled") return;
         results.append(createRecipeCard(result.value.meal, result.value.matchedIngredients));
-        renderedCount += 1;
+        renderedCount += 1; //clear it
       });
 
       resultsCount.textContent = renderedCount + (renderedCount === 1 ? " recipe" : " recipes");
@@ -332,33 +336,33 @@
         emptyState.querySelector("strong").textContent = "Recipe details unavailable";
         emptyText.textContent = "The recipe service returned matches, but their details couldn’t be loaded. Please try again.";
       }
-
+// add warnings into a list, like "couldn't search green beans" and add each warning shown into the empty list made
       const warnings = [];
       if (failedIngredients.length > 0) {
         warnings.push("Couldn’t search: " + failedIngredients.join(", ") + ".");
       }
       const failedDetails = detailedResults.length - renderedCount;
-      if (failedDetails > 0) {
+      if (failedDetails > 0) { // more than one warning should show what failed
         warnings.push(failedDetails + (failedDetails === 1 ? " recipe detail" : " recipe details") + " couldn’t be loaded.");
       }
       showMessage(warnings.join(" "), warnings.length ? "warning" : "");
-    } catch (error) {
+    } catch (error) { // account for the errors that could occur, clear the results, show message that states the messages couldn't be loaded
       if (currentSearch !== searchNumber) return;
-      results.replaceChildren();
+      results.replaceChildren(); 
       resultsCount.textContent = "";
       emptyState.hidden = false;
       emptyState.querySelector("strong").textContent = "Couldn’t load recipes";
       emptyText.textContent = "Check your internet connection and try searching again.";
       showMessage("TheMealDB request failed: " + error.message, "error");
-    } finally {
+    } finally { // 
       if (currentSearch === searchNumber) {
-        searchButton.disabled = selectedIngredients.size === 0;
-        searchButtonLabel.textContent = "Find recipes";
+        searchButton.disabled = selectedIngredients.size === 0; //don't allow searches if nothing is selected
+        searchButtonLabel.textContent = "Find recipes"; // button label back to find recipes
       }
     }
   }
-
-  searchButton.addEventListener("click", searchRecipes);
+// search button listener, read items, make a new set depending on what items are selected and clean up the output
+  searchButton.addEventListener("click", searchRecipes); 
   ingredients = getSoonestIngredients(readFridgeItems());
   selectedIngredients = new Set(ingredients.map(function (item) {
     return normalizeIngredient(item.name);
