@@ -12,25 +12,25 @@ With this program, you can add an inventory of all the items in your fridge and 
  
 
 ## Technology Choices:
-For the development of the frontend, HTML and CSS will be utilized. For the backend development, Dockerfile and Node.js will be used; especially with the functionality of the APIs I plan to use. If I use a database, MongoDB seems to be the most realistic as it works well with JavaScript, otherwise I am familiar with SQL. The project will be deployed with Google Cloud.
+For the development of the frontend, HTML and CSS are utilized. For the backend development, Dockerfile and Node.js will be used; especially with the functionality of the APIs I plan to use. Using JS to get the API to work. The project will be deployed with Google Cloud.
 
  
 
  
 
 ## How to install:
-1. go to https://fridgekeeper-392875257357.us-central1.run.app 
+1. go to https://fridgekeeper.cloud.run 
 
  
 
 ## Usages:
-- On the homepage, add and delete all the ingredients in your fridge.
-- to go to the recipe page, click on the three lines in the top right corner of the page and click Recipe Finder
+- On the homepage, add and delete all the ingredients in your fridge. There are also guides on how to pick fresh veggies and how long they typically last as well as a widget for current recalls.
+- to go to the recipe page, click on the three lines in the top right corner of the page and click Recipe Finder. Toggle which items you want to search for recipes, click the button and find what you like.
 
  
 
 ## AI usages:
 - Boilerplate
-- setting up color icons for items
-- API functionality
-- cloud implementation with Dockerfile, .yaml, and nginx
+- setting up color icons for items, layout, and icons
+- getting API to function through JS
+- cloud implementation with Dockerfile, .yaml, and nginx troubleshooting 
